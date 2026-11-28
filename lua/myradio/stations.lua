@@ -9,11 +9,13 @@
 -- streams (no auth, MP3/AAC, no playlist) that are safe defaults to ship with.
 
 return {
-  default = {
-    { name = "SomaFM Groove Salad", url = "https://ice1.somafm.com/groovesalad-128-mp3" },
-    { name = "SomaFM Drone Zone",   url = "https://ice1.somafm.com/dronezone-128-mp3" },
-    { name = "SomaFM Secret Agent", url = "https://ice1.somafm.com/secretagent-128-mp3" },
-    { name = "SomaFM DEF CON Radio",url = "https://ice1.somafm.com/defcon-128-mp3" },
-    { name = "Lofi Girl",           url = "https://lofi.moe/lofi" },
-  },
+	default = {
+		{ name = "Mettaswara Soft Rock", url = "https://mettaswara.com:8700/slowrock" },
+		{ name = "Mettaswara Top 40", url = "https://mettaswara.com:8700/theone" },
+		{ name = "Mettaswara 80's", url = "https://mettaswara.com:8700/mettatrow" },
+		{ name = "Mettaswara 2000", url = "https://mettaswara.com:8700/theonest" },
+		{ name = "Mettaswara Indonesia", url = "https://mettaswara.com:8700/indo" },
+		{ name = "Mettaswara Indonesia 2000", url = "https://mettaswara.com:8700/indo00" },
+		{ name = "Mettaswara Java", url = "https://mettaswara.com:8700/java" },
+	},
 }

@@ -23,12 +23,17 @@ No other plugins are required.
 
 ## Install
 
-**[lazy.nvim](https://github.com/folke/lazy.nvim)**
+### LazyVim
+
+Create `lua/plugins/myradio.lua` (or add the spec to `lua/config/plugins.lua`).
+Spec modules are auto-loaded — just `return` a spec table, do **not** wrap it in
+`require("lazy").setup(...)`:
 
 ```lua
-require("lazy").setup({
+return {
   {
     "prastowoagungwidodo/myradio.nvim",
+    lazy = false,        -- register the Radio* commands at startup
     opts = {
       stations = {
         { name = "Jazz", url = "https://example.com/jazz.m3u8" },
@@ -36,16 +41,37 @@ require("lazy").setup({
       },
     },
   },
+}
+```
+
+### Standalone lazy.nvim
+
+In your main lazy bootstrap:
+
+```lua
+require("lazy").setup({
+  {
+    "prastowoagungwidodo/myradio.nvim",
+    lazy = false,
+    opts = {
+      stations = {
+        { name = "Jazz", url = "https://example.com/jazz.m3u8" },
+      },
+    },
+  },
 })
 ```
 
-**[vim-plug](https://github.com/junegunn/vim-plug)**
+### vim-plug
 
 ```vim
 call plug('#prastowoagungwidodo/myradio.nvim')
 ```
 
-**Manually** — clone into a `packpath` and add to `:runtimepath`.
+### Manually
+
+Clone into a `packpath` and add to `:runtimepath`, then call
+`require('myradio').setup({ ... })` in your config.
 
 ## Configure
 
