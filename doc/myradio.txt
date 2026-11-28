@@ -1,0 +1,140 @@
+*myradio.txt*              Play online radio in Neovim              *myradio*
+
+==============================================================================
+Contents                                                    *myradio-contents*
+  1. Overview                                            |myradio-overview|
+  2. Requirements                                       |myradio-reqs|
+  3. Commands                                             |myradio-commands|
+  4. Configuration                                      |myradio-config|
+  5. Lualine                                            |myradio-lualine|
+  6. API                                                  |myradio-api|
+
+==============================================================================
+1. Overview                                                  *myradio-overview*
+
+`myradio.nvim` plays online radio streams with `mpv` inside Neovim:
+
+    :RadioPlay             play the first / last station
+    :RadioPlay <index>     play station N from the configured list
+    :RadioPlay <url>       play an arbitrary stream URL
+    :RadioPause            pause the stream (mpv keeps running)
+    :RadioStop             stop and exit mpv
+
+The radio keeps playing when you save and quit Neovim, and a new session
+picks it up automatically (via the pidfile under `stdpath('data')`).
+
+==============================================================================
+2. Requirements                                                    *myradio-reqs*
+
+- Neovim 0.11+
+- `mpv` in $PATH (with `--idle` and POSIX signal support; any modern mpv)
+
+No other plugins are required. Lualine integration is optional and
+activates only if `lualine` is installed.
+
+==============================================================================
+3. Commands                                                  *myradio-commands*
+
+All commands use the configurable `cmd_prefix` (default `Radio`).
+
+:RadioPlay{arg}                                        *:RadioPlay*
+    Start a station. `{arg}` may be omitted (plays the last / first station),
+    a 1-based index into the configured list, or a full stream URL.
+
+:RadioPause                                              *:RadioPause*
+    Pause the stream. The mpv process is frozen (SIGSTOP) and the audio
+    position is retained.
+
+:RadioResume                                            *:RadioResume*
+    Resume a paused stream (SIGCONT).
+
+:RadioStop                                                *:RadioStop*
+    Stop the radio: terminate mpv (SIGTERM) and remove the pidfile.
+
+:RadioToggle                                            *:RadioToggle*
+    Playing -> pause; paused -> resume; stopped -> play last station.
+
+:RadioList                                                *:RadioList*
+    Print the configured stations; the running one is marked.
+
+:RadioCurrent                                          *:RadioCurrent*
+    Print the currently playing station and its state.
+
+==============================================================================
+4. Configuration                                                  *myradio-config*
+
+Call `setup()` once in your config: >lua
+
+    require('myradio').setup({
+      -- Radio stations: list of URL strings and/or { name, url } maps.
+      stations = {
+        { name = "Jazz",  url = "https://example.com/jazz.m3u8" },
+        "https://example.com/classical.mp3",
+      },
+
+      -- Command prefix -> RadioPlay, RadioPause, ...
+      cmd_prefix = "Radio",
+
+      -- mpv binary (resolved via PATH when "mpv").
+      mpv_bin = "mpv",
+
+      -- Extra arguments appended to every play call.
+      mpv_args = { "--no-video", "--really-quiet" },
+
+      -- "null" (default) or "file" (writes to stdpath('data')/myradio/mpv.log).
+      log = "null",
+
+      -- Lualine icon settings.
+      lualine = {
+        enabled = true,
+        active_icon = "📻",   -- while playing
+        paused_icon = "⏸",    -- while paused
+      },
+    })
+<
+
+Options may alternatively be given through `vim.g.myradio` (a table with the
+same keys) — useful for .vimrc users. `setup()` merges both.
+
+|:h|  Option        | Default          | Meaning                    |
+|:--|---------------|------------------|----------------------------|
+|   | `cmd_prefix`  | `"Radio"`        | prefix for all commands    |
+|   | `stations`    | bundled defaults | your radio station list    |
+|   | `mpv_bin`     | `"mpv"`          | mpv executable             |
+|   | `mpv_args`    | see above        | extra mpv arguments        |
+|   | `log`         | `"null"`         | `stdout/stderr` target     |
+|   | `lualine.*`   | see above        | statusline icon behaviour  |
+
+==============================================================================
+5. Lualine                                                        *myradio-lualine*
+
+If `lualine` is installed, the plugin automatically inserts a component into
+the `lualine_x` section that shows an icon and the station name while playing
+(`📻 Jazz`) or a pause glyph while paused. The icon disappears when idle.
+
+To place it manually instead, configure lualine yourself: >lua
+
+    require('lualine').setup({
+      sections = {
+        lualine_x = {
+          { func = require('myradio.lualine').provider,
+            cond = require('myradio.lualine').active },
+        },
+      },
+    })
+<
+
+==============================================================================
+6. API                                                              *myradio-api*
+
+    local mr = require('myradio')
+    mr.play(url, name)    -- play a station; returns ok, err
+    mr.pause()            -- pause (SIGSTOP)
+    mr.resume()           -- resume (SIGCONT)
+    mr.stop()             -- stop and exit mpv
+    mr.toggle()
+    mr.state()            -- "stopped" | "playing" | "paused"
+    mr.is_playing()  mr.is_paused()
+    mr.current()          -- { name, url } of the current station
+
+ vim:tw=78:ts=8:ft=help:norl:

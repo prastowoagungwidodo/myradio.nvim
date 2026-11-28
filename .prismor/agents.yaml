@@ -1,0 +1,4 @@
+agents:
+  claude:
+    framework: claude
+    last_seen: '2026-11-28T15:56:07.723527+00:00'

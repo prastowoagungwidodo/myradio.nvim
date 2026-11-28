@@ -1,0 +1,97 @@
+# myradio.nvim
+
+Play online radio in Neovim, powered by `mpv`.
+
+```vim
+:RadioPlay          " start the first configured station
+:RadioPlay 2        " start station #2
+:RadioPlay <url>    " start an arbitrary stream URL
+:RadioPause         " pause (audio position is retained)
+:RadioStop          " stop and exit mpv
+```
+
+A small `📻` / `⏸` icon appears in [lualine](https://github.com/lfredriksen/lualine)
+while the radio is playing / paused. The stream keeps playing when you quit
+Neovim and is picked up automatically by the next session.
+
+## Requirements
+
+- Neovim **0.11+**
+- [mpv](https://mpv.io/) in `$PATH`
+
+No other plugins are required.
+
+## Install
+
+**[lazy.nvim](https://github.com/folke/lazy.nvim)**
+
+```lua
+require("lazy").setup({
+  {
+    "prastowoagungwidodo/myradio.nvim",
+    opts = {
+      stations = {
+        { name = "Jazz", url = "https://example.com/jazz.m3u8" },
+        "https://example.com/classical.mp3",
+      },
+    },
+  },
+})
+```
+
+**[vim-plug](https://github.com/junegunn/vim-plug)**
+
+```vim
+call plug('#prastowoagungwidodo/myradio.nvim')
+```
+
+**Manually** — clone into a `packpath` and add to `:runtimepath`.
+
+## Configure
+
+Radio station URLs are configured in the plugin options (see `|myradio-config|`):
+
+```lua
+require("myradio").setup({
+  stations = {
+    { name = "Jazz", url = "https://example.com/jazz.m3u8" },
+    "https://example.com/classical.mp3",
+  },
+  -- Optional:
+  cmd_prefix = "Radio",       -- command prefix
+  mpv_bin = "mpv",           -- mpv executable
+  mpv_args = { "--no-video", "--really-quiet" },
+  log = "null",               -- or "file" to capture mpv output
+  lualine = {
+    enabled = true,
+    active_icon = "📻",
+    paused_icon = "⏸",
+  },
+})
+```
+
+You can also set `vim.g.myradio = { stations = { … } }` instead of calling
+`setup()`; both are merged.
+
+## How it works
+
+`myradio` launches `mpv --idle <url>` **detached** (it survives a Neovim
+restart) and records the pid under `stdpath("data")/myradio/myradio.pid`.
+Pause / resume / stop are done with POSIX signals:
+
+| action | signal |
+|---|---|
+| pause  | `SIGSTOP`  |
+| resume | `SIGCONT`  |
+| stop   | `SIGTERM`  |
+
+Liveness is checked with `kill -0`, so the plugin re-adopts a running stream
+on startup.
+
+## Docs
+
+Run `:helptags ALL` after install, then `:h myradio`.
+
+## License
+
+MIT
