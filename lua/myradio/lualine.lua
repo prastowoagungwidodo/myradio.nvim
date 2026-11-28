@@ -37,7 +37,7 @@ function M.component()
   if st == "playing" then
     local cur = player.current()
     return {
-      text = " " .. (lcfg.active_icon or "📻") .. " " .. (cur and cur.name or ""),
+      text = " " .. (lcfg.active_icon or "▶") .. " " .. (cur and cur.name or ""),
       highlight = "StatusLineSpecial",
     }
   elseif st == "paused" then

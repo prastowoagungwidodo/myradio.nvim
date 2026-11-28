@@ -32,7 +32,7 @@ M.defaults = {
   -- lualine integration (enabled only when lualine is present).
   lualine = {
     enabled = true,
-    active_icon = "📻",  -- shown while playing
+    active_icon = "▶",    -- shown while playing
     paused_icon = "⏸",   -- shown while paused
   },
 }

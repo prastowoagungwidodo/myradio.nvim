@@ -49,7 +49,7 @@ check("play succeeded", ok)
 local lu_mod = require("myradio.lualine")
 local comp = lu_mod.component()
 check("component text has station name while playing", comp.text:find("Jazz") ~= nil)
-check("component text has icon while playing", comp.text:find("📻") ~= nil)
+check("component text has icon while playing", comp.text:find("▶") ~= nil)
 check("cond() true while playing", entry.cond() == true)
 check("lualine.refresh called", lu._refresh_count > 0)
 

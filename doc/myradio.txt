@@ -87,7 +87,7 @@ Call `setup()` once in your config: >lua
       -- Lualine icon settings.
       lualine = {
         enabled = true,
-        active_icon = "📻",   -- while playing
+        active_icon = "▶",    -- while playing
         paused_icon = "⏸",    -- while paused
       },
     })
@@ -110,7 +110,7 @@ same keys) — useful for .vimrc users. `setup()` merges both.
 
 If `lualine` is installed, the plugin automatically inserts a component into
 the `lualine_x` section that shows an icon and the station name while playing
-(`📻 Jazz`) or a pause glyph while paused. The icon disappears when idle.
+(`▶ Jazz`) or a pause glyph while paused. The icon disappears when idle.
 
 To place it manually instead, configure lualine yourself: >lua
 

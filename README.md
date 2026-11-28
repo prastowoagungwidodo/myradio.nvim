@@ -10,7 +10,7 @@ Play online radio in Neovim, powered by `mpv`.
 :RadioStop          " stop and exit mpv
 ```
 
-A small `📻` / `⏸` icon appears in [lualine](https://github.com/lfredriksen/lualine)
+A small `▶` / `⏸` icon appears in [lualine](https://github.com/lfredriksen/lualine)
 while the radio is playing / paused. The stream keeps playing when you quit
 Neovim and is picked up automatically by the next session.
 
@@ -90,7 +90,7 @@ require("myradio").setup({
   log = "null",               -- or "file" to capture mpv output
   lualine = {
     enabled = true,
-    active_icon = "📻",
+    active_icon = "▶",
     paused_icon = "⏸",
   },
 })
