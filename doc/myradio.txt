@@ -109,20 +109,25 @@ same keys) — useful for .vimrc users. `setup()` merges both.
 5. Lualine                                                        *myradio-lualine*
 
 If `lualine` is installed, the plugin automatically inserts a component into
-the `lualine_x` section that shows an icon and the station name while playing
-(`▶ Jazz`) or a pause glyph while paused. The icon disappears when idle.
+the `lualine_x` section of both the statusline and the tabline that shows an
+icon and the station name while playing (`▶ Jazz`) or a pause glyph while
+paused. The icon disappears when idle. No lualine configuration is required.
 
-To place it manually instead, configure lualine yourself: >lua
+To disable the indicator: >lua
 
-    require('lualine').setup({
-      sections = {
-        lualine_x = {
-          { func = require('myradio.lualine').provider,
-            cond = require('myradio.lualine').active },
-        },
-      },
-    })
+    require('myradio').setup({ lualine = { enabled = false } })
 <
+
+To place it manually instead (e.g. in a different section), add: >lua
+
+    lualine_x = {
+      { require('myradio.lualine').provider,
+        cond = require('myradio.lualine').active,
+        separator = 'none' },
+    },
+<
+The auto-insertion recognises a manually-placed component and will not
+duplicate it.
 
 ==============================================================================
 6. API                                                              *myradio-api*

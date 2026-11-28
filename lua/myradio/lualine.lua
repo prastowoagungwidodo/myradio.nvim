@@ -1,34 +1,41 @@
---- lualine integration: a small play/pause icon + station name while the radio
--- is active.
+--- lualine integration: a play/pause icon + station name while the radio is
+-- active.
 --
--- Auto-integration: when lualine loads, the plugin inserts a lightweight
--- component into the `lualine_x` section that shows an icon + station name
--- only while the radio is running or paused. No lualine config is required.
+-- AUTO-ADD (no lualine configuration required):
 --
--- Manual integration (if you'd rather place it yourself):
+--   require('myradio').setup()
 --
---   require('lualine').setup {
---     sections = {
---       lualine_x = {
---         { func = require('myradio.lualine').provider,
---           cond = require('myradio.lualine').active },
---       },
---     },
---   }
+-- The plugin wraps `lualine.setup`, so on every lualine (re-)configuration it
+-- injects a lightweight component into `lualine_x` of BOTH the statusline
+-- and the tabline. The component renders only while the radio is running or
+-- paused (via `cond`), and it is tagged (`_myradio`) so it is never inserted
+-- twice — even across theme swaps that call `lualine.setup` again.
 --
--- The icon updates automatically on every state change (the player calls
--- `myradio.lualine.refresh()`), so there is no waiting for a lualine tick.
+-- The wrapper approach only depends on `lualine.setup` + `lualine.get_config`
+-- (both present in old and new lualine builds), so it works regardless of the
+-- specific lualine version or load order relative to myradio.
+--
+-- Opt out of auto-adding:
+--
+--   require('myradio').setup({ lualine = { enabled = false } })
+--
+-- Manual placement (if you prefer to own your sections yourself):
+--
+--   lualine_x = {
+--     { require('myradio.lualine').provider,
+--       cond = require('myradio.lualine').active,
+--       separator = 'none' },
+--   },
 
 local player = require("myradio.player")
 local config = require("myradio.config")
 
-local M = { _inserted = false }
+local M = { _wrapped = false }
 
 --- Current component payload.
 -- @return table { text = string, highlight = string }
 function M.component()
-  local cfg = config.get()
-  local lcfg = cfg.lualine or {}
+  local lcfg = (config.get().lualine) or {}
   if not lcfg.enabled then
     return { text = "", highlight = "" }
   end
@@ -57,46 +64,145 @@ end
 
 --- Condition for showing the component: true while playing or paused.
 function M.active()
+  local lcfg = (config.get().lualine) or {}
+  if not lcfg.enabled then
+    return false
+  end
   return player.is_running()
 end
 
 --- Ask lualine (if installed) to re-render now; no-op otherwise.
 function M.refresh()
-  local ok, lualine = pcall(require, "lualine")
-  if ok and type(lualine.refresh) == "function" then
-    pcall(lualine.refresh)
+  local ok, L = pcall(require, "lualine")
+  if ok and type(L.refresh) == "function" then
+    pcall(L.refresh)
   end
   pcall(vim.cmd, "redraw")
 end
 
---- Insert the component into lualine's `lualine_x` section.
-local function insert_into_section(lualine)
-  local sec = lualine.sections and lualine.sections.lualine_x
-  if type(sec) ~= "table" then
-    return
-  end
-  -- Already present? (tagged so we don't rely on string comparison)
-  for _, e in ipairs(sec) do
-    if type(e) == "table" and e._myradio then
-      return
-    end
-  end
-  table.insert(sec, {
-    func = M.provider,
+-- ---------------------------------------------------------------------------
+-- Internal: auto-injection
+-- ---------------------------------------------------------------------------
+
+-- The component we inject. `_myradio` is our idempotency marker; lualine's
+-- config deepcopy preserves table keys, so we can detect a prior injection.
+local function make_component()
+  return {
+    M.provider,           -- position 1: works on old AND new lualine loaders
     cond = M.active,
     separator = "none",
     _myradio = true,
-  })
+  }
 end
 
---- Register with lualine. Idempotent; no-ops when lualine is absent.
-function M.setup()
-  local ok, lualine = pcall(require, "lualine")
-  if ok then
-    insert_into_section(lualine)
-    M._inserted = true
-    M.refresh()
+local function entry_is_mine(e)
+  if type(e) ~= "table" then
+    return false
   end
+  if e._myradio then
+    return true
+  end
+  -- The documented manual form puts our own functions in the entry; treat it
+  -- as already present so we never render the indicator twice.
+  return rawequal(e[1], M.provider) or rawequal(e.cond, M.active)
+end
+
+local function has_marker(xl)
+  for _, e in ipairs(xl or {}) do
+    if entry_is_mine(e) then
+      return true
+    end
+  end
+  return false
+end
+
+--- Inject the component into `lualine_x` of `sections` and `tabline`.
+-- Preserves any existing components. Returns true if anything was added.
+local function inject_into(cfg)
+  local changed = false
+  for _, group in ipairs({ "sections", "tabline" }) do
+    local xl = cfg[group] and cfg[group].lualine_x
+    if type(xl) == "table" and not has_marker(xl) then
+      table.insert(xl, make_component())
+      changed = true
+    end
+  end
+  return changed
+end
+
+--- If the current lualine config lacks our marker, re-apply it (sections +
+-- tabline only, so the user's options/theme are untouched). Idempotent.
+local function reapply_if_needed(L)
+  local merged = L.get_config and L.get_config() or nil
+  if type(merged) ~= "table" then
+    return
+  end
+  if inject_into(merged) then
+    pcall(L.setup, {
+      sections = merged.sections or {},
+      tabline = merged.tabline or {},
+    })
+  end
+end
+
+--- Wrap `lualine.setup` and apply immediately. Returns true when lualine is
+-- available and we took ownership of its setup.
+local function apply_now()
+  local ok, L = pcall(require, "lualine")
+  if not ok or type(L) ~= "table" or type(L.setup) ~= "function" then
+    return false
+  end
+
+  if not M._wrapped then
+    M._wrapped = true
+    local original = L.setup
+    L.setup = function(user_cfg)
+      local ret = { original(user_cfg) }
+      reapply_if_needed(L)
+      M.refresh()
+      return unpack(ret)
+    end
+  end
+
+  -- Handle "lualine was already set up before myradio loaded": re-apply now
+  -- so our component shows up without the user re-running lualine.setup.
+  reapply_if_needed(L)
+  return true
+end
+
+--- Register auto-integration. If lualine is not loadable yet (e.g. this
+-- plugin loads first under a lazy manager), retry in the background.
+function M.defer()
+  if apply_now() then
+    return
+  end
+
+  local attempts = 0
+  local function retry()
+    if M._wrapped then
+      return
+    end
+    attempts = attempts + 1
+    if not apply_now() and attempts < 40 then -- ~20s window
+      vim.defer_fn(retry, 500)
+    end
+  end
+  retry()
+
+  -- Bonus: also react to lualine builds that announce load via User events.
+  local aug = vim.api.nvim_create_augroup("myradio-lualine-auto", { clear = true })
+  for _, pattern in ipairs({ "LualinePostInit", "LualineLoad" }) do
+    vim.api.nvim_create_autocmd("User", {
+      pattern = pattern,
+      callback = retry,
+      group = aug,
+    })
+  end
+end
+
+--- Backwards-compatible alias for `defer` (also used by `init.lua`).
+function M.setup()
+  M.defer()
 end
 
 return M

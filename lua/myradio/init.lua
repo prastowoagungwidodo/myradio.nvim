@@ -28,22 +28,14 @@ M.setup = function(opts)
   -- Register the user commands (also done from plugin/ on startup; force
   -- replaces so calling both is safe and honours a custom cmd_prefix).
   require("myradio.commands").register()
-  -- Re-sync with any mpv started by a previous session, then hook lualine.
+  -- Re-sync with any mpv started by a previous session.
   player.load()
-  pcall(function()
-    require("myradio.lualine").setup()
-  end)
-  -- Re-register with lualine if it loads later.
-  vim.api.nvim_create_augroup("myradio-lualine", { clear = true })
-  vim.api.nvim_create_autocmd("User", {
-    pattern = "LualinePostInit",
-    callback = function()
-      pcall(function()
-        require("myradio.lualine").setup()
-      end)
-    end,
-    group = "myradio-lualine",
-  })
+  -- Auto-integrate with lualine if it is / will be installed.
+  -- This handles three cases:
+  -- 1. lualine already loaded: setup() inserts immediately.
+  -- 2. lualine loading after this: LualinePostInit/LualineLoad autocmd.
+  -- 3. setup() called first: defer() catches the later load.
+  require("myradio.lualine").defer()
 end
 
 --- Expose the player for power users / other plugins.

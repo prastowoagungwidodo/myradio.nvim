@@ -11,8 +11,15 @@ Play online radio in Neovim, powered by `mpv`.
 ```
 
 A small `▶` / `⏸` icon appears in [lualine](https://github.com/lfredriksen/lualine)
-while the radio is playing / paused. The stream keeps playing when you quit
-Neovim and is picked up automatically by the next session.
+while the radio is playing / paused — **automatically**, no lualine
+configuration required. The stream keeps playing when you quit Neovim and is
+picked up automatically by the next session.
+
+To opt out of the lualine indicator:
+
+```lua
+require("myradio").setup({ lualine = { enabled = false } })
+```
 
 ## Requirements
 
