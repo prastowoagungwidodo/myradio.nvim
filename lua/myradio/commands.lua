@@ -81,29 +81,43 @@ function M.register()
       end
       table.insert(items, {
         text = marker .. i .. ". " .. s.name,
-        name = s.name,
-        url = s.url,
-        idx = i,
+        s = s,  -- store original station for callback
       })
     end
 
     -- Prefer snacks.picker if available
     local ok, snacks = pcall(require, "snacks.picker")
     if ok and type(snacks.pick) == "function" then
+      -- Use snacks.pick() with items source - it handles non-file items via
+      -- on_pick, but we need to handle Enter ourselves since the default jump
+      -- action requires item.file/buf. Use snacks.select wrapper which does.
       snacks.pick({
         items = items,
         format = function(item)
-          return item.text
+          -- snacks picker expects a highlight array: a list of entries, each a
+          -- { text, hl_group? } table (see snacks.picker.Highlight).
+          return { { item.text } }
         end,
         on_pick = function(picker)
           local sel = picker:selected()
-          if sel and sel[1] and sel[1].url then
-            player.play(sel[1].url, sel[1].name)
+          if sel and sel[1] and sel[1].s and sel[1].s.url then
+            player.play(sel[1].s.url, sel[1].s.name)
           end
         end,
+        -- Disable preview since radio items aren't files
+        preview = false,
+        -- Override confirm so Enter doesn't try to "jump" (needs buf/file).
+        actions = {
+          confirm = function(picker, item)
+            picker:close()
+            if item and item.s and item.s.url then
+              player.play(item.s.url, item.s.name)
+            end
+          end,
+        },
+        kind = "radio",
         title = "Radio - Select Station",
         layout = "vertical",
-        kind = "radio",
       })
       return
     end
