@@ -172,5 +172,16 @@ mr.setup({ lualine = { enabled = false } })
 check("opt-out: cond false", entry.cond() == false)
 check("opt-out: text empty", ml.component().text == "")
 
+-- 10) show_station_name = false hides the name, keeps the icon.
+mr.setup({
+  log = "null",
+  stations = { { name = "Delta", url = "http://127.0.0.1:1/delta" } },
+  lualine = { place = "tabline", show_station_name = false },
+})
+player.play("http://127.0.0.1:1/delta", "Delta")
+local no_name = ml.component()
+check("show_station_name=false: icon still shown", no_name.text:find("▶") ~= nil)
+check("show_station_name=false: name hidden", no_name.text:find("Delta") == nil)
+
 io.stdout:write(string.format("\n%d passed, %d failed\n", passed, failed))
 vim.cmd("cquit!")

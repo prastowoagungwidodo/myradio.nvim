@@ -34,6 +34,9 @@ M.defaults = {
     enabled = true,
     active_icon = "▶",    -- shown while playing
     paused_icon = "⏸",   -- shown while paused
+    -- Whether to show the station name next to the icon.
+    -- false shows only the ▶/⏸ icon.
+    show_station_name = true,
     -- Where to place the indicator: "tabline" (default), "statusline", or
     -- "both".
     place = "tabline",

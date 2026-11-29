@@ -48,16 +48,19 @@ function M.component()
   end
 
   local st = player.state()
+  -- Station name is shown only when `show_station_name` is enabled.
+  local name = lcfg.show_station_name ~= false
+    and (player.current() or {}).name
+    or nil
+
   if st == "playing" then
-    local cur = player.current()
     return {
-      text = " " .. (lcfg.active_icon or "▶") .. " " .. (cur and cur.name or ""),
+      text = " " .. (lcfg.active_icon or "▶") .. (name and " " .. name or ""),
       highlight = "StatusLineSpecial",
     }
   elseif st == "paused" then
-    local cur = player.current()
     return {
-      text = " " .. (lcfg.paused_icon or "⏸") .. " " .. (cur and cur.name or ""),
+      text = " " .. (lcfg.paused_icon or "⏸") .. (name and " " .. name or ""),
       highlight = "StatusLineSpecial",
     }
   end

@@ -91,6 +91,8 @@ Call `setup()` once in your config: >lua
         enabled = true,
         active_icon = "▶",    -- while playing
         paused_icon = "⏸",    -- while paused
+        -- Show the station name next to the icon (false = icon only).
+        show_station_name = true,
         -- Where to show the indicator: "tabline" (default), "statusline", or "both".
         place = "tabline",
       },
@@ -110,6 +112,7 @@ same keys) — useful for .vimrc users. `setup()` merges both.
 |   | `lualine.enabled`   | `true`   | enable the indicator       |
 |   | `lualine.active_icon` | `"▶"`   | icon while playing         |
 |   | `lualine.paused_icon` | `"⏸"`   | icon while paused          |
+|   | `lualine.show_station_name` | `true` | show station name next to the icon |
 |   | `lualine.place`     | `"tabline"` | "tabline" / "statusline" / "both" |
 
 ==============================================================================

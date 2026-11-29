@@ -105,6 +105,8 @@ require("myradio").setup({
     enabled = true,
     active_icon = "▶",
     paused_icon = "⏸",
+    -- Show the station name next to the icon (false = icon only)
+    show_station_name = true,
     -- Where to show the indicator:
     --   "tabline"   (default) — tabline only
     --   "statusline"          — statusline only
