@@ -8,6 +8,7 @@ Play online radio in Neovim, powered by `mpv`.
 :RadioPlay <url>    " start an arbitrary stream URL
 :RadioPause         " pause (audio position is retained)
 :RadioStop          " stop and exit mpv
+:RadioSearch <kw>   " search radio-browser.info, pick a result
 ```
 
 A small `▶` / `⏸` icon + the station name appear in [lualine](https://github.com/lfredriksen/lualine)
@@ -21,6 +22,10 @@ the next session.
 is available it uses its picker, otherwise it falls back to the built-in
 `vim.ui.select` menu.
 
+`:RadioSearch <keyword>` looks up stations on [radio-browser.info](https://www.radio-browser.info)
+and plays one through the same picker. It shells out to `curl` (see
+[Configure](#configure) to switch mirrors or disable it).
+
 To opt out of the lualine indicator:
 
 ```lua
@@ -31,6 +36,7 @@ require("myradio").setup({ lualine = { enabled = false } })
 
 - Neovim **0.11+**
 - [mpv](https://mpv.io/) in `$PATH`
+- `curl` in `$PATH` (only for `:RadioSearch` — see [Search](#search))
 
 No other plugins are required.
 
@@ -113,11 +119,43 @@ require("myradio").setup({
     --   "both"                — both tabline and statusline
     place = "tabline",
   },
+  -- :RadioSearch options (see Search below):
+  search = {
+    enabled = true,
+    api_base = "https://de1.api.radio-browser.info/json/stations/byname",
+    curl_bin = "curl",
+    limit = 30,
+    timeout = 15,
+    connect_timeout = 5,
+  },
 })
 ```
 
 You can also set `vim.g.myradio = { stations = { … } }` instead of calling
 `setup()`; both are merged.
+
+## Search
+
+`:RadioSearch <keyword>` queries the [radio-browser.info](https://www.radio-browser.info)
+directory and plays a result through the station picker. The keyword may be
+omitted: `:RadioSearch` with no argument prompts for it.
+
+The request is made with `curl` through an async job, so the UI never blocks.
+Behaviour is controlled by the `search` options (all optional):
+
+| Option | Default | Meaning |
+|---|---|---|
+| `search.enabled` | `true` | set `false` to disable `:RadioSearch` |
+| `search.api_base` | `…/json/stations/byname` | the directory mirror to query — the keyword and `?limit=N` are appended |
+| `search.curl_bin` | `"curl"` | path to `curl` (resolved via `PATH` when `"curl"`) |
+| `search.limit` | `30` | max results returned |
+| `search.timeout` | `15` | curl `--max-time` in seconds |
+| `search.connect_timeout` | `5` | curl `--connect-timeout` in seconds |
+
+radio-browser.info is a user-run directory of public streams — it is a
+community resource, not an official service. The mirror you point `api_base`
+at must be reachable; if your network policy allowlists egress hosts, allow
+the mirror host (e.g. `de1.api.radio-browser.info`).
 
 ## How it works
 

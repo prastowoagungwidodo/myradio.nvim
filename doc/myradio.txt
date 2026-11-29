@@ -7,7 +7,8 @@ Contents                                                    *myradio-contents*
   3. Commands                                             |myradio-commands|
   4. Configuration                                      |myradio-config|
   5. Lualine                                            |myradio-lualine|
-  6. API                                                  |myradio-api|
+  6. Search                                                |myradio-search|
+  7. API                                                    |myradio-api|
 
 ==============================================================================
 1. Overview                                                  *myradio-overview*
@@ -19,6 +20,7 @@ Contents                                                    *myradio-contents*
     :RadioPlay <url>       play an arbitrary stream URL
     :RadioPause            pause the stream (mpv keeps running)
     :RadioStop             stop and exit mpv
+    :RadioSearch <keyword> search radio-browser.info, pick a result
 
 The radio keeps playing when you save and quit Neovim, and a new session
 picks it up automatically (via the pidfile under `stdpath('data')`).
@@ -28,6 +30,7 @@ picks it up automatically (via the pidfile under `stdpath('data')`).
 
 - Neovim 0.11+
 - `mpv` in $PATH (with `--idle` and POSIX signal support; any modern mpv)
+- `curl` in $PATH (only needed for `:RadioSearch`; see |myradio-search|)
 
 No other plugins are required. Lualine integration is optional and
 activates only if `lualine` is installed.
@@ -61,6 +64,12 @@ All commands use the configurable `cmd_prefix` (default `Radio`).
 
 :RadioCurrent                                          *:RadioCurrent*
     Print the currently playing station and its state.
+
+:RadioSearch{keyword}                                  *:RadioSearch*
+    Look up radio stations on radio-browser.info matching `{keyword}` and
+    open the station picker on the results. `{keyword}` may be omitted, in
+    which case you are prompted for it. Uses `curl`; see the `search` options
+    and section 6 for mirrors and behaviour.
 
 ==============================================================================
 4. Configuration                                                  *myradio-config*
@@ -96,6 +105,16 @@ Call `setup()` once in your config: >lua
         -- Where to show the indicator: "tabline" (default), "statusline", or "both".
         place = "tabline",
       },
+
+      -- :RadioSearch integration (see section 6).
+      search = {
+        enabled = true,
+        api_base = "https://de1.api.radio-browser.info/json/stations/byname",
+        curl_bin = "curl",
+        limit = 30,
+        timeout = 15,
+        connect_timeout = 5,
+      },
     })
 <
 
@@ -114,6 +133,12 @@ same keys) — useful for .vimrc users. `setup()` merges both.
 |   | `lualine.paused_icon` | `"⏸"`   | icon while paused          |
 |   | `lualine.show_station_name` | `true` | show station name next to the icon |
 |   | `lualine.place`     | `"tabline"` | "tabline" / "statusline" / "both" |
+|   | `search.enabled`    | `true`   | enable `:RadioSearch`      |
+|   | `search.api_base`   | see above| radio-browser mirror       |
+|   | `search.curl_bin`   | `"curl"` | curl executable            |
+|   | `search.limit`      | `30`     | max search results         |
+|   | `search.timeout`    | `15`     | curl `--max-time` (s)      |
+|   | `search.connect_timeout` | `5` | curl `--connect-timeout` (s) |
 
 ==============================================================================
 5. Lualine                                                        *myradio-lualine*
@@ -147,7 +172,38 @@ The auto-insertion recognises a manually-placed component and will not
 duplicate it.
 
 ==============================================================================
-6. API                                                              *myradio-api*
+6. Search                                                            *myradio-search*
+
+`:RadioSearch <keyword>` looks up stations on
+[radio-browser.info](https://www.radio-browser.info) — a user-run directory of
+public streams — and plays a match through the station picker. The keyword may
+be omitted: `:RadioSearch` with no argument prompts for it.
+
+The request is a plain `curl` GET run as an async job, so the UI never blocks:
+
+    GET <api_base>/<keyword>?limit=<limit>
+
+The keyword is percent-encoded, the response (a JSON array of station objects)
+is read from a temp file, and each entry is reduced to its `name` and
+`url_resolved` (falling back to `url`). Only the first `limit` results are
+shown.
+
+The `search` options control this (all optional):
+
+    search.enabled         false to disable :RadioSearch entirely
+    search.api_base        which mirror to query (default de1.api.radio-browser.info)
+    search.curl_bin        curl executable
+    search.limit           max results (default 30)
+    search.timeout         curl --max-time, seconds
+    search.connect_timeout curl --connect-timeout, seconds
+
+Notes:
+- The mirror host must be reachable. If your network policy allowlists egress
+  hosts, allow the host in `api_base` (e.g. `de1.api.radio-browser.info`).
+- radio-browser.info is a community resource, not an official service.
+
+==============================================================================
+7. API                                                              *myradio-api*
 
     local mr = require('myradio')
     mr.play(url, name)    -- play a station; returns ok, err
@@ -158,5 +214,11 @@ duplicate it.
     mr.state()            -- "stopped" | "playing" | "paused"
     mr.is_playing()  mr.is_paused()
     mr.current()          -- { name, url } of the current station
+
+    -- Search / picker:
+    mr.search(keyword, cb)
+        -- cb(stations, err): stations = list of { name, url }, or nil + err
+    mr.pick(stations, opts)
+        -- open the station picker on `stations`
 
  vim:tw=78:ts=8:ft=help:norl:

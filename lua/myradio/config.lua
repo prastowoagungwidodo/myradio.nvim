@@ -41,6 +41,21 @@ M.defaults = {
     -- "both".
     place = "tabline",
   },
+
+  -- Radio station search via the radio-browser.info API.
+  -- `:RadioSearch <keyword>` fetches matching stations and plays one through
+  -- a picker. Requires `curl` in $PATH (or set `curl_bin`).
+  search = {
+    enabled = true,
+    -- API prefix. The keyword (URL-encoded) and `?limit=N` are appended:
+    --   <api_base>/<keyword>?limit=<limit>
+    -- The radio-browser project recommends picking a mirror close to you.
+    api_base = "https://de1.api.radio-browser.info/json/stations/byname",
+    curl_bin = "curl",
+    limit = 30,          -- max results returned per search
+    timeout = 15,        -- curl --max-time (seconds)
+    connect_timeout = 5, -- curl --connect-timeout (seconds)
+  },
 }
 
 --- Merged configuration, populated lazily by `M.get()`/`M.setup()`.

@@ -5,6 +5,7 @@
 
 local config = require("myradio.config")
 local player = require("myradio.player")
+local picker = require("myradio.picker")
 
 local M = {}
 
@@ -68,86 +69,35 @@ function M.register()
   define("List", "List radio stations (opens picker)", 0, function()
     local cur = player.current()
     local list = config.get().stations or {}
-
-    -- Build items for snacks picker (or generic vim.ui.select)
-    -- snacks expects items with a `text` field for display
-    local items = {}
-    for i, s in ipairs(list) do
-      local marker = ""
-      if cur and cur.url == s.url then
-        marker = player.is_paused() and "⏸ " or "▶ "
-      else
-        marker = "  "
-      end
-      table.insert(items, {
-        text = marker .. i .. ". " .. s.name,
-        s = s,  -- store original station for callback
-      })
-    end
-
-    -- Prefer snacks.picker if available
-    local ok, snacks = pcall(require, "snacks.picker")
-    if ok and type(snacks.pick) == "function" then
-      -- Use snacks.pick() with items source - it handles non-file items via
-      -- on_pick, but we need to handle Enter ourselves since the default jump
-      -- action requires item.file/buf. Use snacks.select wrapper which does.
-      snacks.pick({
-        items = items,
-        format = function(item)
-          -- snacks picker expects a highlight array: a list of entries, each a
-          -- { text, hl_group? } table (see snacks.picker.Highlight).
-          return { { item.text } }
-        end,
-        on_pick = function(picker)
-          local sel = picker:selected()
-          if sel and sel[1] and sel[1].s and sel[1].s.url then
-            player.play(sel[1].s.url, sel[1].s.name)
-          end
-        end,
-        -- Radio items have no file/buf, so disable the preview pane entirely
-        -- and make the list take the full height.
-        preview = false,
-        layout = {
-          preset = "vertical",
-          hidden = { "preview" },
-        },
-        -- Override confirm so Enter doesn't try to "jump" (needs buf/file).
-        actions = {
-          confirm = function(picker, item)
-            picker:close()
-            if item and item.s and item.s.url then
-              player.play(item.s.url, item.s.name)
-            end
-          end,
-        },
-        kind = "radio",
-        title = "Radio - Select Station",
-      })
-      return
-    end
-
-    -- Fallback: vim.ui.select (works everywhere; no picker preview)
-    local choices = {}
-    for _, s in ipairs(list) do
-      local marker = ""
-      if cur and cur.url == s.url then
-        marker = player.is_paused() and "⏸ " or "▶ "
-      else
-        marker = "  "
-      end
-      table.insert(choices, { label = marker .. s.name, s = s })
-    end
-    vim.ui.select(choices, {
-      prompt = "Radio station> ",
-      format = function(item)
-        return item.label
-      end,
-    }, function(sel)
-      if sel then
-        player.play(sel.s.url, sel.s.name)
-      end
-    end)
+    picker.open(list, { title = "Radio - Local Stations" })
   end)
+
+  define("Search", "Search radio stations via radio-browser.info", "?",
+    function(args)
+      local keyword = (args.fargs[1] or ""):gsub("^%s+", ""):gsub("%s+$", "")
+      if keyword == "" then
+        keyword = vim.fn.input("Radio search> ")
+        keyword = tostring(keyword):gsub("^%s+", ""):gsub("%s+$", "")
+      end
+      if keyword == "" then
+        return
+      end
+      print("[myradio] searching radio-browser.info for '" .. keyword .. "' …")
+      require("myradio.search").search(keyword, function(stations, err)
+        if stations then
+          if #stations == 0 then
+            vim.notify("[myradio] no stations found for '" .. keyword .. "'", vim.log.levels.WARN)
+          else
+            picker.open(stations, {
+              title = "Radio - Search: " .. keyword,
+              prompt = "Radio station> ",
+            })
+          end
+        else
+          vim.notify("[myradio] search failed: " .. tostring(err), vim.log.levels.ERROR)
+        end
+      end)
+    end)
 
   define("Current", "Show the current radio station", 0, function()
     local cur = player.current()

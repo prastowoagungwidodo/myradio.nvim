@@ -14,12 +14,15 @@
 --   })
 --
 -- Commands: :RadioPlay [url|index]  :RadioPause  :RadioStop
---           :RadioToggle  :RadioList  :RadioCurrent
+--           :RadioToggle  :RadioList  :RadioCurrent  :RadioSearch <kw>
 --
 -- A play/pause icon appears in lualine while the radio is running.
+-- :RadioSearch looks up stations on radio-browser.info (via curl).
 
 local config = require("myradio.config")
 local player = require("myradio.player")
+local search = require("myradio.search")
+local picker = require("myradio.picker")
 
 local M = {}
 
@@ -48,5 +51,9 @@ M.state = player.state
 M.is_playing = player.is_playing
 M.is_paused = player.is_paused
 M.current = player.current
+
+--- Expose the search / picker modules.
+M.search = search.search
+M.pick = picker.open
 
 return M
