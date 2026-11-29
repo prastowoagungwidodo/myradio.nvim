@@ -70,6 +70,7 @@ function M.register()
     local list = config.get().stations or {}
 
     -- Build items for snacks picker (or generic vim.ui.select)
+    -- snacks expects items with a `text` field for display
     local items = {}
     for i, s in ipairs(list) do
       local marker = ""
@@ -80,7 +81,6 @@ function M.register()
       end
       table.insert(items, {
         text = marker .. i .. ". " .. s.name,
-        icon = marker:sub(1, 2),
         name = s.name,
         url = s.url,
         idx = i,
@@ -97,8 +97,8 @@ function M.register()
         end,
         on_pick = function(picker)
           local sel = picker:selected()
-          if sel and sel.item and sel.item.url then
-            player.play(sel.item.url, sel.item.name)
+          if sel and sel[1] and sel[1].url then
+            player.play(sel[1].url, sel[1].name)
           end
         end,
         title = "Radio - Select Station",
