@@ -55,7 +55,9 @@ All commands use the configurable `cmd_prefix` (default `Radio`).
     Playing -> pause; paused -> resume; stopped -> play last station.
 
 :RadioList                                                *:RadioList*
-    Print the configured stations; the running one is marked.
+    Open a picker to select a station. If `snacks.nvim` is available it uses
+    its picker; otherwise falls back to the built-in `vim.ui.select` menu.
+    The currently playing station is marked with `▶` (or `⏸` if paused).
 
 :RadioCurrent                                          *:RadioCurrent*
     Print the currently playing station and its state.
@@ -84,11 +86,13 @@ Call `setup()` once in your config: >lua
       -- "null" (default) or "file" (writes to stdpath('data')/myradio/mpv.log).
       log = "null",
 
-      -- Lualine icon settings.
+      -- Lualine integration.
       lualine = {
         enabled = true,
         active_icon = "▶",    -- while playing
         paused_icon = "⏸",    -- while paused
+        -- Where to show the indicator: "tabline" (default), "statusline", or "both".
+        place = "tabline",
       },
     })
 <
@@ -103,15 +107,25 @@ same keys) — useful for .vimrc users. `setup()` merges both.
 |   | `mpv_bin`     | `"mpv"`          | mpv executable             |
 |   | `mpv_args`    | see above        | extra mpv arguments        |
 |   | `log`         | `"null"`         | `stdout/stderr` target     |
-|   | `lualine.*`   | see above        | statusline icon behaviour  |
+|   | `lualine.enabled`   | `true`   | enable the indicator       |
+|   | `lualine.active_icon` | `"▶"`   | icon while playing         |
+|   | `lualine.paused_icon` | `"⏸"`   | icon while paused          |
+|   | `lualine.place`     | `"tabline"` | "tabline" / "statusline" / "both" |
 
 ==============================================================================
 5. Lualine                                                        *myradio-lualine*
 
 If `lualine` is installed, the plugin automatically inserts a component into
-the `lualine_x` section of both the statusline and the tabline that shows an
-icon and the station name while playing (`▶ Jazz`) or a pause glyph while
-paused. The icon disappears when idle. No lualine configuration is required.
+the `lualine_x` section of the configured target(s) that shows an icon and
+the station name while playing (`▶ Jazz`) or a pause glyph while paused.
+The icon disappears when idle. No lualine configuration is required.
+
+By default the indicator appears only in the *tabline*. Use `lualine.place`
+to change this:
+
+    place = "tabline"   (default) — tabline only
+    place = "statusline"          — statusline only
+    place = "both"                — both tabline and statusline
 
 To disable the indicator: >lua
 

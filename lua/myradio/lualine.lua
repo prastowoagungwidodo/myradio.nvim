@@ -26,6 +26,13 @@
 --       cond = require('myradio.lualine').active,
 --       separator = 'none' },
 --   },
+--
+-- PLACEMENT CONTROL (`lualine.place`):
+--
+--   - "tabline"     (default): indicator appears only in the tabline
+--   - "statusline": indicator appears only in the statusline
+--   - "both":        indicator appears in both; useful when statusline is on
+--                    a separate window and you want it visible there too
 
 local player = require("myradio.player")
 local config = require("myradio.config")
@@ -116,13 +123,31 @@ local function has_marker(xl)
   return false
 end
 
---- Inject the component into `lualine_x` of `sections` and `tabline`.
--- Preserves any existing components. Returns true if anything was added.
+--- Inject the component into `lualine_x` of `sections` and/or `tabline` based on
+--- configuration. Returns true if anything was added.
 local function inject_into(cfg)
   local changed = false
-  for _, group in ipairs({ "sections", "tabline" }) do
-    local xl = cfg[group] and cfg[group].lualine_x
-    if type(xl) == "table" and not has_marker(xl) then
+  local place = (config.get().lualine or {}).place or "tabline"
+  local target_sections = {}
+  if place == "both" then
+    target_sections = { "sections", "tabline" }
+  elseif place == "statusline" then
+    target_sections = { "sections" }
+  else -- default: "tabline"
+    target_sections = { "tabline" }
+  end
+  for _, group in ipairs(target_sections) do
+    local g = cfg[group]
+    if type(g) ~= "table" then
+      g = {}
+      cfg[group] = g
+    end
+    local xl = g.lualine_x
+    if type(xl) ~= "table" then
+      xl = {}
+      g.lualine_x = xl
+    end
+    if not has_marker(xl) then
       table.insert(xl, make_component())
       changed = true
     end
@@ -131,7 +156,7 @@ local function inject_into(cfg)
 end
 
 --- If the current lualine config lacks our marker, re-apply it (sections +
--- tabline only, so the user's options/theme are untouched). Idempotent.
+--- tabline only, so the user's options/theme are untouched). Idempotent.
 local function reapply_if_needed(L)
   local merged = L.get_config and L.get_config() or nil
   if type(merged) ~= "table" then
@@ -146,7 +171,7 @@ local function reapply_if_needed(L)
 end
 
 --- Wrap `lualine.setup` and apply immediately. Returns true when lualine is
--- available and we took ownership of its setup.
+--- available and we took ownership of its setup.
 local function apply_now()
   local ok, L = pcall(require, "lualine")
   if not ok or type(L) ~= "table" or type(L.setup) ~= "function" then
@@ -171,7 +196,7 @@ local function apply_now()
 end
 
 --- Register auto-integration. If lualine is not loadable yet (e.g. this
--- plugin loads first under a lazy manager), retry in the background.
+--- plugin loads first under a lazy manager), retry in the background.
 function M.defer()
   if apply_now() then
     return

@@ -65,22 +65,70 @@ function M.register()
     player.toggle()
   end)
 
-  define("List", "List configured radio stations", 0, function()
+  define("List", "List radio stations (opens picker)", 0, function()
     local cur = player.current()
-    local lines = { "myradio — stations" }
     local list = config.get().stations or {}
-    if #list == 0 then
-      lines[#lines + 1] = "  (none configured)"
-    end
+
+    -- Build items for snacks picker (or generic vim.ui.select)
+    local items = {}
     for i, s in ipairs(list) do
-      local marker = " "
+      local marker = ""
       if cur and cur.url == s.url then
-        marker = player.is_paused() and "P" or "O"
+        marker = player.is_paused() and "⏸ " or "▶ "
+      else
+        marker = "  "
       end
-      lines[#lines + 1] = string.format("  %s %d. %s\n      %s",
-        marker, i, s.name, s.url)
+      table.insert(items, {
+        text = marker .. i .. ". " .. s.name,
+        icon = marker:sub(1, 2),
+        name = s.name,
+        url = s.url,
+        idx = i,
+      })
     end
-    print(table.concat(lines, "\n"))
+
+    -- Prefer snacks.picker if available
+    local ok, snacks = pcall(require, "snacks.picker")
+    if ok and type(snacks.pick) == "function" then
+      snacks.pick({
+        items = items,
+        format = function(item)
+          return item.text
+        end,
+        on_pick = function(picker)
+          local sel = picker:selected()
+          if sel and sel.item and sel.item.url then
+            player.play(sel.item.url, sel.item.name)
+          end
+        end,
+        title = "Radio - Select Station",
+        layout = "vertical",
+        kind = "radio",
+      })
+      return
+    end
+
+    -- Fallback: vim.ui.select (works everywhere; no picker preview)
+    local choices = {}
+    for _, s in ipairs(list) do
+      local marker = ""
+      if cur and cur.url == s.url then
+        marker = player.is_paused() and "⏸ " or "▶ "
+      else
+        marker = "  "
+      end
+      table.insert(choices, { label = marker .. s.name, s = s })
+    end
+    vim.ui.select(choices, {
+      prompt = "Radio station> ",
+      format = function(item)
+        return item.label
+      end,
+    }, function(sel)
+      if sel then
+        player.play(sel.s.url, sel.s.name)
+      end
+    end)
   end)
 
   define("Current", "Show the current radio station", 0, function()

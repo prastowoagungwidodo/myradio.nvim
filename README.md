@@ -10,10 +10,16 @@ Play online radio in Neovim, powered by `mpv`.
 :RadioStop          " stop and exit mpv
 ```
 
-A small `▶` / `⏸` icon appears in [lualine](https://github.com/lfredriksen/lualine)
+A small `▶` / `⏸` icon + the station name appear in [lualine](https://github.com/lfredriksen/lualine)
 while the radio is playing / paused — **automatically**, no lualine
-configuration required. The stream keeps playing when you quit Neovim and is
-picked up automatically by the next session.
+configuration required. By default the indicator shows in the **tabline**;
+point it at the statusline or both via `lualine.place` (see [Configure](#configure)).
+The stream keeps playing when you quit Neovim and is picked up automatically by
+the next session.
+
+`:RadioList` opens a picker to choose a station. If [snacks.nvim](https://github.com/greg0ire/snacks.nvim)
+is available it uses its picker, otherwise it falls back to the built-in
+`vim.ui.select` menu.
 
 To opt out of the lualine indicator:
 
@@ -99,6 +105,11 @@ require("myradio").setup({
     enabled = true,
     active_icon = "▶",
     paused_icon = "⏸",
+    -- Where to show the indicator:
+    --   "tabline"   (default) — tabline only
+    --   "statusline"          — statusline only
+    --   "both"                — both tabline and statusline
+    place = "tabline",
   },
 })
 ```

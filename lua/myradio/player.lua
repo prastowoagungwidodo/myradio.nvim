@@ -83,21 +83,70 @@ local function sleep_ms(ms)
   vim.fn.system("sleep " .. secs)
 end
 
+--- Persist `{ name, url, paused }` so a new session can restore what's playing
+-- (lualine shows the station name across Neovim restarts).
+local function save_state()
+  local cfg = config.get()
+  if not cfg.state_file or cfg.state_file == "" then
+    return
+  end
+  local payload = {
+    name = M._current and M._current.name or nil,
+    url = M._current and M._current.url or nil,
+    paused = M._state == "paused",
+  }
+  pcall(vim.fn.writefile, { vim.json.encode(payload) }, cfg.state_file)
+end
+
+--- Read the persisted state back. @return table|nil { name, url, paused }
+local function read_state()
+  local cfg = config.get()
+  if not cfg.state_file or cfg.state_file == "" then
+    return nil
+  end
+  if vim.fn.filereadable(cfg.state_file) == 0 then
+    return nil
+  end
+  local line = vim.fn.readfile(cfg.state_file, true, -1)[1]
+  if not line then
+    return nil
+  end
+  local ok, decoded = pcall(vim.json.decode, line)
+  if not ok or type(decoded) ~= "table" then
+    return nil
+  end
+  return decoded
+end
+
 --- Re-sync with any mpv process left over from a previous Neovim session.
 function M.load()
   local cfg = config.get()
   local pid = read_pid()
   if pid and pid_alive(pid) then
     M._state = "playing"
+    -- Restore which station was playing (and whether it was paused).
+    local saved = read_state()
+    if saved and saved.url then
+      M._current = { name = saved.name or vim.fn.fnamemodify(saved.url, ":t"), url = saved.url }
+      if saved.paused then
+        M._state = "paused"
+      end
+    end
   else
     M._state = "stopped"
+    M._current = nil
     if cfg.pid_file and #cfg.pid_file > 0 then
       pcall(vim.fn.delete, cfg.pid_file)
+    end
+    -- Drop a stale state file too.
+    if cfg.state_file and #cfg.state_file > 0 then
+      pcall(vim.fn.delete, cfg.state_file)
     end
   end
   M._loaded = true
 end
 
+--- @return "stopped"|"playing"|"paused"
 --- @return "stopped"|"playing"|"paused"
 function M.state()
   if not M._loaded then
@@ -106,7 +155,9 @@ function M.state()
   -- A running process that has since died must be reported as stopped.
   if M._state ~= "stopped" and not pid_alive() then
     M._state = "stopped"
-    M._current = nil
+    -- Keep _current (the last played station) for "play the last station",
+    -- but clear the on-disk state so a reload doesn't revive it.
+    pcall(vim.fn.delete, config.get().state_file)
   end
   return M._state
 end
@@ -201,6 +252,7 @@ function M.play(url, name)
   sleep_ms(80) -- let mpv start up
   if pid and pid_alive(pid) then
     M._state = "playing"
+    save_state()
     notify("playing " .. tostring(target.name))
     refresh_ui()
     return true
@@ -220,6 +272,7 @@ function M.pause()
   if pid then
     vim.fn.system("kill -STOP " .. pid .. " 2>/dev/null")
     M._state = "paused"
+    save_state()
     notify("paused")
     refresh_ui()
   end
@@ -234,6 +287,7 @@ function M.resume()
   if pid then
     vim.fn.system("kill -CONT " .. pid .. " 2>/dev/null")
     M._state = "playing"
+    save_state()
     notify("resumed")
     refresh_ui()
   end
@@ -284,6 +338,9 @@ function M.stop()
   local cfg = config.get()
   if cfg.pid_file and #cfg.pid_file > 0 then
     pcall(vim.fn.delete, cfg.pid_file)
+  end
+  if cfg.state_file and #cfg.state_file > 0 then
+    pcall(vim.fn.delete, cfg.state_file)
   end
   local was_running = M._state ~= "stopped"
   M._state = "stopped"

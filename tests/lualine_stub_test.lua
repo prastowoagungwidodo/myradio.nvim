@@ -9,35 +9,32 @@ local function check(label, cond)
   else failed = failed + 1; log("FAIL " .. label) end
 end
 
-local plugin_dir = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
+local plugin_dir = "/Users/ag/Projects/neovim/myradio.nvim"
 vim.cmd("set rtp+=" .. vim.fn.fnameescape(plugin_dir))
 
 -- Stub lualine with real-old-lualine semantics:
 --   setup(user_cfg)   merges user's sections/tabline groups over defaults
 --   get_config()      returns the merged config table
 --   refresh()         re-render hook
-local internal = { sections = nil, tabline = nil, options = nil }
+local stored = {
+  sections = { lualine_a = { "mode" }, lualine_x = { "encoding" } },
+  tabline = {},
+}
 local lu = {}
 function lu.setup(user_cfg)
   user_cfg = user_cfg or {}
-  if user_cfg.sections ~= nil then
-    internal.sections = vim.deepcopy(user_cfg.sections)
+  -- User's sections/tabline replace the stored ones (old lualine merge semantics)
+  if user_cfg.sections then
+    for k, v in pairs(user_cfg.sections) do stored.sections[k] = v end
   end
-  if user_cfg.tabline ~= nil then
-    internal.tabline = vim.deepcopy(user_cfg.tabline)
-  end
-  if user_cfg.options ~= nil then
-    internal.options = vim.deepcopy(user_cfg.options)
+  if user_cfg.tabline then
+    for k, v in pairs(user_cfg.tabline) do stored.tabline[k] = v end
   end
 end
 function lu.get_config()
   return {
-    sections = vim.tbl_extend("force", {
-      lualine_a = { "mode" },
-      lualine_x = { "encoding", "fileformat", "filetype" },
-    }, internal.sections or {}),
-    tabline = internal.tabline or {},
-    options = internal.options or {},
+    sections = vim.deepcopy(stored.sections),
+    tabline = vim.deepcopy(stored.tabline),
   }
 end
 function lu.refresh() lu._refresh_count = (lu._refresh_count or 0) + 1 end
@@ -54,6 +51,7 @@ local function markers_in(cfg, group)
 end
 
 -- Scenario: user's lualine configured FIRST (typical lazy order), then myradio.
+-- User has only configured tabline, not sections.
 lu.setup({ tabline = { lualine_a = { function() return "AG" end }, lualine_x = {} } })
 
 local mr = require("myradio")
@@ -62,9 +60,47 @@ mr.setup({
   stations = { { name = "Jazz", url = "http://127.0.0.1:1/jazz" } },
 })
 
+-- Hermetic player stub: override the state machine AND the query functions
+-- so nothing spawns a real mpv.
+local player = require("myradio.player")
+local stub_state = "stopped"
+local stub_current = nil
+
+function player.play(url, name)
+  stub_state = "playing"
+  stub_current = { name = name or "Jazz", url = url or "http://127.0.0.1:1/jazz" }
+  require("myradio.lualine").refresh()
+  return true
+end
+function player.pause()
+  if stub_state == "playing" then stub_state = "paused" end
+  require("myradio.lualine").refresh()
+end
+function player.stop()
+  stub_state = "stopped"
+  stub_current = nil
+  require("myradio.lualine").refresh()
+end
+function player.state()
+  return stub_state
+end
+function player.is_running()
+  return stub_state ~= "stopped"
+end
+function player.is_playing()
+  return stub_state == "playing"
+end
+function player.is_paused()
+  return stub_state == "paused"
+end
+function player.current()
+  return stub_current
+end
+
 local cfg = lu.get_config()
-check("auto-inserted into sections.lualine_x", markers_in(cfg, "sections") == 1)
+-- Default place="tabline" → marker only in tabline
 check("auto-inserted into tabline.lualine_x", markers_in(cfg, "tabline") == 1)
+check("sections.lualine_x has no marker (place=tabline)", markers_in(cfg, "sections") == 0)
 
 local ml = require("myradio.lualine")
 local xl = cfg.tabline.lualine_x
@@ -80,18 +116,18 @@ check("component has cond", type(entry.cond) == "function")
 check("cond() false when idle", entry.cond() == false)
 
 -- 2) Playing -> icon + name
-mr.play()
+player.play("http://127.0.0.1:1/jazz", "Jazz")
 check("component text has icon while playing", ml.component().text:find("▶") ~= nil)
 check("component text has name while playing", ml.component().text:find("Jazz") ~= nil)
 check("cond() true while playing", entry.cond() == true)
 check("lualine.refresh called", lu._refresh_count > 0)
 
 -- 3) Paused -> pause icon
-mr.pause()
+player.pause()
 check("component text has paused icon", ml.component().text:find("⏸") ~= nil)
 
 -- 4) Stopped -> empty
-mr.stop()
+player.stop()
 check("component empty after stop", ml.component().text == "")
 
 -- 5) Idempotency: a later lualine.setup (theme swap / config reload) must
@@ -99,15 +135,39 @@ check("component empty after stop", ml.component().text == "")
 lu.setup({ tabline = { lualine_x = {} } })
 cfg = lu.get_config()
 check("no duplicate after re-setup", markers_in(cfg, "tabline") == 1)
-check("sections still exactly one marker", markers_in(cfg, "sections") == 1)
+check("sections still no marker (place=tabline)", markers_in(cfg, "sections") == 0)
 
 -- 6) Manual entry coexists without doubling: if the user adds the documented
 --    manual form, auto-injection must back off.
 ml.defer()
 cfg = lu.get_config()
-check("manual entry recognised (still one marker)", markers_in(cfg, "sections") == 1)
+check("manual entry recognised (still one marker)", markers_in(cfg, "tabline") == 1)
 
--- 7) Opt-out: lualine.enabled = false hides the indicator.
+-- 7) Test place="statusline" → marker in sections only
+stored.sections = { lualine_a = { "mode" }, lualine_x = {} }
+stored.tabline = {}
+mr.setup({
+  log = "null",
+  stations = { { name = "Beta", url = "http://127.0.0.1:1/beta" } },
+  lualine = { place = "statusline" },
+})
+cfg = lu.get_config()
+check("place=statusline: marker in sections", markers_in(cfg, "sections") == 1)
+check("place=statusline: no marker in tabline", markers_in(cfg, "tabline") == 0)
+
+-- 8) Test place="both" → marker in both
+stored.sections = { lualine_a = { "mode" }, lualine_x = {} }
+stored.tabline = {}
+mr.setup({
+  log = "null",
+  stations = { { name = "Gamma", url = "http://127.0.0.1:1/gamma" } },
+  lualine = { place = "both" },
+})
+cfg = lu.get_config()
+check("place=both: marker in sections", markers_in(cfg, "sections") == 1)
+check("place=both: marker in tabline", markers_in(cfg, "tabline") == 1)
+
+-- 9) Opt-out: lualine.enabled = false hides the indicator.
 mr.setup({ lualine = { enabled = false } })
 check("opt-out: cond false", entry.cond() == false)
 check("opt-out: text empty", ml.component().text == "")

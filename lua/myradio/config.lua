@@ -34,6 +34,9 @@ M.defaults = {
     enabled = true,
     active_icon = "▶",    -- shown while playing
     paused_icon = "⏸",   -- shown while paused
+    -- Where to place the indicator: "tabline" (default), "statusline", or
+    -- "both".
+    place = "tabline",
   },
 }
 
@@ -82,6 +85,14 @@ local function default_log_file()
   return dir .. "/mpv.log"
 end
 
+--- Compute the fixed path to the state file so the current station survives a
+-- restart (lualine can show the station name even after reloading nvim).
+local function default_state_file()
+  local dir = vim.fn.stdpath("data") .. "/myradio"
+  vim.fn.mkdir(dir, "p")
+  return dir .. "/myradio.state"
+end
+
 --- Setup the plugin.
 -- @param opts table|nil partial user options; merged onto defaults.
 -- @return table the resolved, fully-populated config.
@@ -101,6 +112,7 @@ function M.setup(opts)
   resolved.stations = normalize_stations(resolved.stations)
 
   resolved.pid_file = resolved.pid_file or default_pid_file()
+  resolved.state_file = resolved.state_file or default_state_file()
   if resolved.log == "file" then
     resolved.log_file = default_log_file()
   end
