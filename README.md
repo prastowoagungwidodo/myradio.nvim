@@ -2,6 +2,8 @@
 
 Play online radio in Neovim, powered by `mpv`.
 
+![Radio Menu](https://raw.githubusercontent.com/prastowoagungwidodo/myradio.nvim/screenshot/RadioList.png)
+
 ```vim
 :RadioPlay          " start the first configured station
 :RadioPlay 2        " start station #2
