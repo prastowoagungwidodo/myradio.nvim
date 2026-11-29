@@ -104,8 +104,13 @@ function M.register()
             player.play(sel[1].s.url, sel[1].s.name)
           end
         end,
-        -- Disable preview since radio items aren't files
+        -- Radio items have no file/buf, so disable the preview pane entirely
+        -- and make the list take the full height.
         preview = false,
+        layout = {
+          preset = "vertical",
+          hidden = { "preview" },
+        },
         -- Override confirm so Enter doesn't try to "jump" (needs buf/file).
         actions = {
           confirm = function(picker, item)
@@ -117,7 +122,6 @@ function M.register()
         },
         kind = "radio",
         title = "Radio - Select Station",
-        layout = "vertical",
       })
       return
     end
