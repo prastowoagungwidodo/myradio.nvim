@@ -1,0 +1,41 @@
+# Lua
+*.luac
+*.out
+luacov.*
+*.rockspec
+
+# Neovim
+*.vim
+!syntax/*.vim
+!ftdetect/*.vim
+!indent/*.vim
+!ftplugin/*.vim
+!compiler/*.vim
+
+# Tests
+coverage/
+*.cov
+luacov.report.*
+luacov.stats.*
+
+# Packer / lazy.nvim / plugin managers
+lua/packer_compiled.lua
+plugin/packer_compiled.lua
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*s~
+*~
+
+# Logs
+*.log
+
+# Misc
+*.orig
+*.rej
